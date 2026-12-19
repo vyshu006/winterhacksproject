@@ -1,0 +1,28 @@
+﻿# Secrets
+.env
+.env.*
+
+# Python virtual environments
+venv/
+venv311/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Uploaded videos
+uploads/
+sample_data/uploads/
+
+# Large video and audio files
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.mp3
+*.wav
+
+# IDE files
+.vscode/

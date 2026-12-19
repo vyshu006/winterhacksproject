@@ -1,0 +1,444 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Andaaz Se | Recipes from Memories</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #fffaf3;
+            color: #34251f;
+        }
+
+        header {
+            padding: 25px 8%;
+            background: white;
+            border-bottom: 1px solid #eee;
+        }
+
+        header h2 {
+            color: #a64b2a;
+            font-size: 28px;
+        }
+
+        .hero {
+            text-align: center;
+            padding: 55px 20px 30px;
+        }
+
+        .hero h1 {
+            font-size: 40px;
+            margin-bottom: 15px;
+        }
+
+        .hero p {
+            color: #76665e;
+            font-size: 17px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: 30px auto;
+            padding: 30px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 5px 25px #0000000d;
+        }
+
+        video {
+            width: 100%;
+            border-radius: 12px;
+            background: black;
+            margin: 15px 0 25px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 160px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 15px;
+            resize: vertical;
+        }
+
+        button {
+            margin: 12px 8px 0 0;
+            padding: 14px 22px;
+            background: #a64b2a;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #873a20;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        #result {
+            margin-top: 30px;
+            line-height: 1.8;
+        }
+
+        .section-heading {
+            margin-top: 25px;
+            color: #a64b2a;
+        }
+
+        .ingredients p {
+            padding: 4px 0;
+        }
+
+        .step {
+            background: #fffaf3;
+            padding: 18px;
+            margin: 14px 0;
+            border-radius: 10px;
+            border-left: 4px solid #a64b2a;
+        }
+
+        .timestamp {
+            display: inline-block;
+            background: #f2e0d5;
+            color: #873a20;
+            padding: 4px 11px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin: 7px 0;
+            border: none;
+        }
+
+        .timestamp:hover {
+            background: #e9c8b5;
+        }
+
+        .error {
+            color: #c0392b;
+        }
+
+        .muted {
+            color: #76665e;
+        }
+
+        @media(max-width: 600px) {
+            .hero h1 {
+                font-size: 30px;
+            }
+
+            .container {
+                margin: 15px;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>Andaaz Se ❤️</h2>
+</header>
+
+<section class="hero">
+    <h1>Every Recipe Has a Story.</h1>
+
+    <p>
+        Turn spoken cooking instructions into simple,
+        structured recipes. Preserve the magic of home cooking.
+    </p>
+</section>
+
+<div class="container">
+
+    <h2>Original Cooking Video 🎥</h2>
+
+    <video id="recipeVideo" controls preload="metadata">
+        <source
+            src="http://127.0.0.1:8001/video"
+            type="video/mp4"
+        >
+        Your browser does not support video playback.
+    </video>
+
+    <label for="transcript">
+        Paste your cooking instructions
+    </label>
+
+    <textarea
+        id="transcript"
+        placeholder="Example: Ek chammach tel garam karenge..."
+    ></textarea>
+
+    <button onclick="extractRecipe()" id="manualButton">
+        Extract My Recipe
+    </button>
+
+    <button onclick="extractSavedRecipe()" id="videoButton">
+        Generate from Saved Video
+    </button>
+
+    <div id="result"></div>
+
+</div>
+
+<script>
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]);
+    }
+
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+
+        return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function seekVideo(seconds) {
+
+        const video = document.getElementById("recipeVideo");
+
+        if (!video) return;
+
+        video.currentTime = Number(seconds);
+
+        video.play().catch(error => {
+            console.log("Playback requires user interaction:", error);
+        });
+
+        video.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+    }
+
+    async function extractRecipe() {
+
+        const transcript =
+            document.getElementById("transcript").value;
+
+        if (!transcript.trim()) {
+            showError("Please enter a transcript first.");
+            return;
+        }
+
+        try {
+
+            setLoading(true);
+
+            const response = await fetch(
+                "http://127.0.0.1:8001/extract-recipe",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        transcript: transcript
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error("Recipe extraction failed.");
+            }
+
+            const data = await response.json();
+
+            displayRecipe(data);
+
+        } catch (error) {
+
+            console.error(error);
+
+            showError("Something went wrong. Check whether the backend is running.");
+
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function extractSavedRecipe() {
+
+        try {
+
+            setLoading(true);
+
+            document.getElementById("result").innerHTML =
+                "<p>Preparing your recipe from the saved video transcript...</p>";
+
+            const response = await fetch(
+                "http://127.0.0.1:8001/extract-from-saved-transcript"
+            );
+
+            if (!response.ok) {
+                throw new Error("Could not extract saved transcript.");
+            }
+
+            const data = await response.json();
+
+            displayRecipe(data);
+
+        } catch (error) {
+
+            console.error(error);
+
+            showError("Could not load the saved video transcript. Check the backend and transcript file.");
+
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    function displayRecipe(data) {
+
+        const result = document.getElementById("result");
+
+        let html = `
+            <h2>Extracted Recipe 🍲</h2>
+            <p class="muted">Recipe: ${escapeHTML(data.recipe_name || "Untitled Recipe")}</p>
+        `;
+
+        html += `<h3 class="section-heading">Ingredients</h3>`;
+        html += `<div class="ingredients">`;
+
+        if (data.ingredients && data.ingredients.length > 0) {
+
+            data.ingredients.forEach(item => {
+
+                html += `
+                    <p>
+                        • ${escapeHTML(item.name)}
+                        — ${escapeHTML(item.quantity)}
+                    </p>
+                `;
+
+            });
+
+        } else {
+
+            html += "<p>No ingredients confidently identified.</p>";
+
+        }
+
+        html += `</div>`;
+
+        html += `<h3 class="section-heading">Cooking Steps</h3>`;
+
+        if (data.steps && data.steps.length > 0) {
+
+            data.steps.forEach((step, index) => {
+
+                let timestampHTML = "";
+
+                if (step.timestamp !== null && step.timestamp !== undefined) {
+
+                    let startTime = null;
+                    let endTime = null;
+
+                    if (typeof step.timestamp === "object") {
+                        startTime = Number(step.timestamp.start);
+                        endTime = Number(step.timestamp.end);
+                    } else {
+                        startTime = Number(step.timestamp);
+                    }
+
+                    if (Number.isFinite(startTime)) {
+
+                        const timeLabel = endTime !== null && Number.isFinite(endTime)
+                            ? `${formatTime(startTime)} – ${formatTime(endTime)}`
+                            : formatTime(startTime);
+
+                        timestampHTML = `
+                            <button
+                                class="timestamp"
+                                onclick="seekVideo(${startTime})"
+                                title="Jump to this moment in the video"
+                            >
+                                ▶ ${timeLabel}
+                            </button>
+                        `;
+                    }
+                }
+
+                const actions = (step.actions || [])
+                    .map(escapeHTML)
+                    .join(", ");
+
+                html += `
+                    <div class="step">
+
+                        <strong>Step ${index + 1}</strong>
+
+                        <br>
+
+                        ${timestampHTML}
+
+                        <p>${escapeHTML(step.instruction)}</p>
+
+                        <small>
+                            Actions: ${actions || "Not identified"}
+                        </small>
+
+                    </div>
+                `;
+
+            });
+
+        } else {
+
+            html += "<p>No cooking steps could be extracted.</p>";
+
+        }
+
+        result.innerHTML = html;
+    }
+
+    function setLoading(isLoading) {
+
+        document.getElementById("manualButton").disabled = isLoading;
+        document.getElementById("videoButton").disabled = isLoading;
+
+    }
+
+    function showError(message) {
+
+        document.getElementById("result").innerHTML =
+            `<p class="error">${escapeHTML(message)}</p>`;
+
+    }
+
+</script>
+
+</body>
+</html>
+
